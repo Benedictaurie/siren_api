@@ -89,7 +89,7 @@ class ReservationController extends Controller
     /**
      * Admin menyetujui reservasi & Generate VA
      */
-    public function approve($id)
+    public function approve($id) 
     {
         $reservation = Reservation::find($id);
 
