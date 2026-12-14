@@ -20,7 +20,7 @@ return [
     'allowed_methods' => ['*'],
 
     // Masukkan URL frontend kamu (jangan gunakan '*' jika supports_credentials bernilai true)
-    'allowed_origins' => ['http://localhost:5173/'],
+    'allowed_origins' => ['http://localhost:5173'],
 
     'allowed_origins_patterns' => [],
 
