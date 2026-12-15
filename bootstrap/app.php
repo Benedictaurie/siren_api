@@ -12,7 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->redirectGuestsTo(fn () => null); // Untuk API, jangan redirect ke login
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
