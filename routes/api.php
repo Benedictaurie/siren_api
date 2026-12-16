@@ -58,9 +58,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // --- RESERVATIONS ---
         Route::get('/reservations', [ReservationController::class, 'adminIndex']);
-        Route::get('/reservations/{id}', [ReservationController::class, 'adminShow']);
+        Route::get('/reservations/{id}', [ReservationController::class, 'show']);
         Route::put('/reservations/{id}/approve', [ReservationController::class, 'approve']); // Tanpa '/admin' lagi
         Route::put('/reservations/{id}/reject', [ReservationController::class, 'reject']);
+        Route::put('/reservations/{id}/reschedule', [ReservationController::class, 'reschedule']);
         Route::put('/payments/{id}/confirm', [ReservationController::class, 'confirmPayment']); // Tanpa '/admin' lagi
 
         // --- CUSTOMERS ---

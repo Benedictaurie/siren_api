@@ -103,6 +103,71 @@ class ReservationController extends Controller
         return new ApiResponseResources(true, 'Riwayat reservasi berhasil dimuat', $reservations);
     }
 
+    public function adminIndex()
+    {
+        $reservations = Reservation::with(['building', 'user', 'payment'])
+            ->latest()
+            ->get();
+
+        return new ApiResponseResources(true, 'Semua reservasi berhasil diambil', $reservations);
+    }
+
+    /**
+     * Admin: Detail satu reservasi
+     * GET /api/admin/reservations/{id}
+     */
+    public function show($id)
+    {
+        $reservation = Reservation::with(['building', 'user', 'payment'])->find($id);
+
+        if (!$reservation) {
+            return new ApiResponseResources(false, 'Reservasi tidak ditemukan', null, 404);
+        }
+
+        return new ApiResponseResources(true, 'Detail reservasi ditemukan', $reservation);
+    }
+
+    public function reject($id)
+    {
+        $reservation = Reservation::find($id);
+
+        if (!$reservation) {
+            return new ApiResponseResources(false, 'Reservasi tidak ditemukan', null, 404);
+        }
+
+        if ($reservation->status !== 'pending') {
+            return new ApiResponseResources(false, 'Hanya reservasi pending yang bisa ditolak', null, 400);
+        }
+
+        $reservation->update(['status' => 'rejected']);
+
+        return new ApiResponseResources(true, 'Reservasi berhasil ditolak.', $reservation);
+    }
+
+    /**
+     * Admin: Ubah jadwal reservasi
+     * PUT /api/admin/reservations/{id}/reschedule
+     */
+    public function reschedule(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'event_date' => 'required|date|after_or_equal:today',
+        ]);
+
+        if ($validator->fails()) {
+            return new ApiResponseResources(false, 'Tanggal tidak valid', $validator->errors(), 422);
+        }
+
+        $reservation = Reservation::find($id);
+        if (!$reservation) {
+            return new ApiResponseResources(false, 'Reservasi tidak ditemukan', null, 404);
+        }
+
+        $reservation->update(['event_date' => $request->event_date]);
+
+        return new ApiResponseResources(true, 'Jadwal reservasi berhasil diubah.', $reservation);
+    }
+
     /**
      * Admin menyetujui reservasi & Generate VA
      * {base_url}/admin/reservations/{id}/approve
