@@ -35,11 +35,11 @@ class ReservationController extends Controller
             return new ApiResponseResources(false, 'Validasi gagal', $validator->errors(), 422);
         }
 
-        // 1. Cek Double Booking (Apakah ada yang approved di tanggal & jam yang sama?)
+        /// 1. Cek Double Booking
         $isConflict = Reservation::approvedOnDate($request->event_date)
             ->where(function ($query) use ($request) {
                 $query->whereBetween('start_time', [$request->start_time, $request->end_time])
-                      ->orWhereBetween('end_time', [$request->start_time, $request->end_time]);
+                    ->orWhereBetween('end_time', [$request->start_time, $request->end_time]);
             })->exists();
 
         if ($isConflict) {
@@ -54,24 +54,8 @@ class ReservationController extends Controller
             return new ApiResponseResources(false, 'Tarif untuk kategori ini belum diatur.', null, 404);
         }
 
-        $start = Carbon::parse($request->start_time);
-        $end = Carbon::parse($request->end_time);
-        $durationHours = $start->diffInHours($end);
-        
-        $totalPrice = 0;
-
-        if ($rate->duration_type === 'per_day') {
-            $totalPrice = $rate->price; // Harga flat per hari
-        } else {
-            // Logika Hourly Tier
-            if ($rate->max_hours && $durationHours > $rate->max_hours) {
-                // Jika lebih dari batas jam tier, bisa dilempar ke harga per_day atau harga custom
-                // Untuk simplifikasi, kita kalikan sesuai jam (bisa disesuaikan bisnisnya)
-                $totalPrice = $rate->price * $durationHours; 
-            } else {
-                $totalPrice = $rate->price;
-            }
-        }
+        $durationDays = (int) ($request->duration_days ?? 1);
+        $totalPrice = $rate->price * max(1, $durationDays);
 
         // 3. Simpan Reservasi
         $reservation = Reservation::create([
@@ -85,14 +69,33 @@ class ReservationController extends Controller
             'status' => 'pending',
         ]);
 
-        return new ApiResponseResources(true, 'Reservasi berhasil diajukan, menunggu verifikasi admin.', $reservation, 201);
+        return new ApiResponseResources(
+            true,
+            'Reservasi berhasil diajukan, menunggu verifikasi admin.',
+            $reservation->load('building'),
+            201
+        );
+    }
+
+    /**
+     * Laporan historis reservasi milik user yang sedang login
+     * GET /api/my-reservations
+     */
+    public function myReservations(Request $request)
+    {
+        $reservations = Reservation::with(['building', 'payment'])
+            ->where('user_id', $request->user()->id)
+            ->latest()
+            ->get();
+
+        return new ApiResponseResources(true, 'Riwayat reservasi berhasil dimuat', $reservations);
     }
 
     /**
      * Admin menyetujui reservasi & Generate VA
      * {base_url}/admin/reservations/{id}/approve
      */
-    public function approve($id) 
+    public function approve($id)
     {
         $reservation = Reservation::find($id);
 
@@ -123,7 +126,6 @@ class ReservationController extends Controller
 
             // Di sini seharusnya ada trigger Email/Notifikasi ke Customer berisi VA Number
             return new ApiResponseResources(true, 'Reservasi disetujui. Virtual Account telah dibuat.', $payment);
-            
         } catch (\Exception $e) {
             DB::rollBack();
             return new ApiResponseResources(false, 'Gagal memproses persetujuan: ' . $e->getMessage(), null, 500);
