@@ -16,7 +16,8 @@ use Illuminate\Support\Str;
 class ReservationController extends Controller
 {
     /**
-     * Customer membuat reservasi baru
+     * Customer membuat reservasi baru 
+     * {base_url}/reservations
      */
     public function store(Request $request)
     {
@@ -27,6 +28,7 @@ class ReservationController extends Controller
             'category' => 'required|in:commercial,social',
             'start_time' => 'required|date_format:H:i',
             'end_time' => 'required|date_format:H:i|after:start_time',
+            'duration_days' => 'nullable|integer|min:1', //tidak ada di database, tapi bisa digunakan untuk menghitung harga per day jika ada
         ]);
 
         if ($validator->fails()) {
@@ -88,6 +90,7 @@ class ReservationController extends Controller
 
     /**
      * Admin menyetujui reservasi & Generate VA
+     * {base_url}/admin/reservations/{id}/approve
      */
     public function approve($id) 
     {
@@ -129,6 +132,7 @@ class ReservationController extends Controller
 
     /**
      * Customer upload bukti bayar / Admin konfirmasi pembayaran (Simulasi)
+     * {base_url}/admin/payments/{id}/confirm
      */
     public function confirmPayment($paymentId)
     {
