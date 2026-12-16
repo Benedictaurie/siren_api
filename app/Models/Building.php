@@ -50,9 +50,11 @@ class Building extends Model
         return $this->hasMany(Review::class);
     }
 
-    // Ambil harga berdasarkan kategori (prioritas: spesifik -> 'all')
-    // public function getRateForCategory($category) {
-    //     return $this->rates()->where('category', $category)->first() 
-    //         ?? $this->rates()->where('category', 'all')->first();
-    // }
+    /**
+     * Ambil harga berdasarkan kategori (prioritas: spesifik -> 'all')
+     */
+    public function getRateForCategory($category) {
+        return $this->rates()->where('category', $category)->first() 
+            ?? $this->rates()->where('category', 'all')->first();
+    }
 }

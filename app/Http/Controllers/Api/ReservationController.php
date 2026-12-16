@@ -25,18 +25,21 @@ class ReservationController extends Controller
             'building_id' => 'required|exists:buildings,id',
             'event_name' => 'required|string|max:255',
             'event_date' => 'required|date|after_or_equal:today',
+            'event_description' => 'nullable|string|max:1000',
             'category' => 'required|in:commercial,social',
             'start_time' => 'required|date_format:H:i',
             'end_time' => 'required|date_format:H:i|after:start_time',
-            'duration_days' => 'nullable|integer|min:1', //tidak ada di database, tapi bisa digunakan untuk menghitung harga per day jika ada
+            'duration_days' => 'nullable|integer|min:1',
+            'document' => 'nullable|file|mimes:pdf,doc,docx,html|max:5120',
         ]);
 
         if ($validator->fails()) {
             return new ApiResponseResources(false, 'Validasi gagal', $validator->errors(), 422);
         }
 
-        /// 1. Cek Double Booking
+        // 1. Cek Double Booking (tambahkan filter building_id agar tidak bentrok dengan gedung lain)
         $isConflict = Reservation::approvedOnDate($request->event_date)
+            ->where('building_id', $request->building_id)
             ->where(function ($query) use ($request) {
                 $query->whereBetween('start_time', [$request->start_time, $request->end_time])
                     ->orWhereBetween('end_time', [$request->start_time, $request->end_time]);
@@ -54,19 +57,28 @@ class ReservationController extends Controller
             return new ApiResponseResources(false, 'Tarif untuk kategori ini belum diatur.', null, 404);
         }
 
-        $durationDays = (int) ($request->duration_days ?? 1);
-        $totalPrice = $rate->price * max(1, $durationDays);
+        $durationDays = max(1, (int) ($request->duration_days ?? 1));
+        $totalPrice = $rate->price * $durationDays;
 
-        // 3. Simpan Reservasi
+        $documentPath = null;
+        if ($request->hasFile('document')) {
+            $documentPath = $request->file('document')->store('reservations/documents', 'public');
+        }
+
+        // 3. Simpan Reservasi (ambil user_id langsung dari token user yang login)
         $reservation = Reservation::create([
+            'user_id' => $request->user()->id,
             'building_id' => $building->id,
             'event_name' => $request->event_name,
+            'event_description' => $request->event_description,
             'event_date' => $request->event_date,
+            'duration_days' => $durationDays,
             'category' => $request->category,
             'start_time' => $request->start_time,
             'end_time' => $request->end_time,
             'total_price' => $totalPrice,
             'status' => 'pending',
+            'document' => $documentPath,
         ]);
 
         return new ApiResponseResources(

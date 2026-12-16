@@ -145,8 +145,13 @@ class BuildingController extends Controller
      */
     public function showBySlug($slug)
     {
-        $building = Building::where('slug', $slug)
-            ->where('status', '!=', 'inactive') // Hanya tampilkan yang tidak inactive
+        $building = Building::where(function ($query) use ($slug) {
+            $query->where('slug', $slug);
+            if (is_numeric($slug)) {
+                $query->orWhere('id', $slug);
+            }
+        })
+            ->where('status', '!=', 'inactive')
             ->first();
 
         if (!$building) {
@@ -281,4 +286,3 @@ class BuildingController extends Controller
         }
     }
 }
-    

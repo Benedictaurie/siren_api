@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BuildingController;
 use App\Http\Controllers\Api\ReservationController;
 use App\Http\Controllers\Api\ReviewController;
+use App\Http\Controllers\Api\UserController;
 
 // ==============================
 // PUBLIC ROUTES (Bisa diakses tanpa login)
@@ -16,12 +17,15 @@ Route::post('/resend-verification-otp', [AuthController::class, 'resendVerificat
 Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
 Route::post('/reset-password', [AuthController::class, 'resetPassword']);
 
+// Google Auth (Biasanya di luar middleware, tapi jika butuh token biarkan di sini)
+Route::get('/auth/google/redirect', [AuthController::class, 'getGoogleRedirectUrl']);
+Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback']);
+
 
 // Akses Gedung untuk Public / Customer
 Route::get('/buildings', [BuildingController::class, 'index']);
 Route::get('/buildings/{slug}', [BuildingController::class, 'showBySlug']);
-// Route::get('/buildings/slug/{slug}', [BuildingController::class, 'showBySlug']);
-// Catatan: Gunakan /slug/ agar tidak bentrok dengan ID angka jika pakai show($id)
+
 
 Route::get('/reviews', [ReviewController::class, 'index']);
 
@@ -33,12 +37,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/change-password', [AuthController::class, 'updatePassword']);
     Route::post('/logout', [AuthController::class, 'logout']);
 
+    // User profile routes - accessible by all authenticated users
+    Route::get('/user/profile', [UserController::class, 'profile']);
+    Route::put('/user/profile', [UserController::class, 'updateProfile']);
+
     // Customer Routes
     Route::post('/reservations', [ReservationController::class, 'store']);
-
-    // Google Auth (Biasanya di luar middleware, tapi jika butuh token biarkan di sini)
-    Route::get('/auth/google/redirect', [AuthController::class, 'getGoogleRedirectUrl']);
-    Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback']);
+    Route::get('/my-reservations', [ReservationController::class, 'myReservations']);
 
     // ==============================
     // ADMIN ROUTES (Bisa tambahkan middleware role:admin nanti)
@@ -48,22 +53,17 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/buildings', [BuildingController::class, 'adminIndex']);
         Route::post('/buildings', [BuildingController::class, 'store']);
         Route::get('/buildings/{id}', [BuildingController::class, 'show']);
-        Route::put('/buildings/{id}', [BuildingController::class, 'update']); // Laravel bisa handle PUT via POST _method
-        Route::delete('/buildings/{id}', [BuildingController::class, 'delete']);
+        Route::put('/buildings/{id}', [BuildingController::class, 'update']);
+        Route::delete('/buildings/{id}', [BuildingController::class, 'delete']); // Atau 'destroy' jika sudah diubah
 
         // --- RESERVATIONS ---
-        Route::put('/reservations/{id}/approve', [ReservationController::class, 'approve']);
-        Route::put('/payments/{id}/confirm', [ReservationController::class, 'confirmPayment']);
-    });
-    // Route::middleware('auth:sanctum')->prefix('admin')->group(function () {
-    //     // Customer Management
-    //     Route::apiResource('/customers', UserController::class);
+        Route::get('/reservations', [ReservationController::class, 'adminIndex']);
+        Route::get('/reservations/{id}', [ReservationController::class, 'adminShow']);
+        Route::put('/reservations/{id}/approve', [ReservationController::class, 'approve']); // Tanpa '/admin' lagi
+        Route::put('/reservations/{id}/reject', [ReservationController::class, 'reject']);
+        Route::put('/payments/{id}/confirm', [ReservationController::class, 'confirmPayment']); // Tanpa '/admin' lagi
 
-    //     // Reservation Management
-    //     Route::get('/reservations', [ReservationController::class, 'adminIndex']);
-    //     Route::get('/reservations/{id}', [ReservationController::class, 'adminShow']);
-    //     Route::put('/reservations/{id}/approve', [ReservationController::class, 'approve']);
-    //     Route::put('/reservations/{id}/reject', [ReservationController::class, 'reject']);
-    //     Route::put('/reservations/{id}/reschedule', [ReservationController::class, 'reschedule']); // Tambahan untuk ubah jadwal
-    // });
+        // --- CUSTOMERS ---
+        Route::apiResource('/customers', UserController::class);
+    });
 });

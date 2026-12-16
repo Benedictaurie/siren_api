@@ -2,28 +2,37 @@
 
 namespace App\Models;
 
-use illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Reservation extends Model
 {
-    use hasFactory;
+    use HasFactory;
 
     protected $fillable = [
+        'user_id',
         'building_id',
         'event_date',
+        'duration_days',
         'event_name',
+        'event_description',
         'category',
         'start_time',
         'end_time',
         'total_price',
         'status',
+        'document',
     ];
 
     protected $casts = [
         'event_date' => 'date',
         'total_price' => 'decimal:2',
     ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
 
     public function building()
     {
@@ -35,8 +44,9 @@ class Reservation extends Model
         return $this->hasOne(Payment::class);
     }
 
-    // Scope untuk cek jadwal yang sudah dibooking
-    public function scopeApprovedOnDate($query, $date) {
-        return $query->where('event_date', $date)->where('status', 'approved');
+    public function scopeApprovedOnDate($query, $date)
+    {
+        return $query->whereDate('event_date', $date)
+                     ->where('status', 'approved');
     }
 }
