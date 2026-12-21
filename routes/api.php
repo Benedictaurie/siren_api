@@ -26,6 +26,8 @@ Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallbac
 Route::get('/buildings', [BuildingController::class, 'index']);
 Route::get('/buildings/{slug}', [BuildingController::class, 'showBySlug']);
 
+Route::get('/calendar-events', [ReservationController::class, 'calendarEvents']);
+
 
 Route::get('/reviews', [ReviewController::class, 'index']);
 

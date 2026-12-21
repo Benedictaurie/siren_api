@@ -89,6 +89,41 @@ class ReservationController extends Controller
         );
     }
 
+    public function calendarEvents(Request $request)
+    {
+        $query = Reservation::with('building')
+            ->where('status', 'approved');
+
+        if ($request->has('building_id')) {
+            $query->where('building_id', $request->building_id);
+        }
+
+        $events = $query->get()->map(function ($res) {
+            $startTime = substr($res->start_time, 0, 5);
+            $endTime = substr($res->end_time, 0, 5);
+
+            return [
+                'id' => $res->id,
+                'title' => ($res->building?->name ?? 'Gedung') . " ({$startTime}-{$endTime})",
+                'start' => $res->event_date->format('Y-m-d'),
+                // Jika lebih dari 1 hari, baru isi end (exclusive: +duration_days)
+                'end' => $res->event_date->copy()->addDays(max(1, (int) $res->duration_days))->format('Y-m-d'),
+                'backgroundColor' => '#BF0603',
+                'borderColor' => '#8D0801',
+                'extendedProps' => [
+                    'building_id' => $res->building_id,
+                    'building_name' => $res->building?->name,
+                    'event_name' => $res->event_name,
+                    'start_time' => $startTime,
+                    'end_time' => $endTime,
+                    'status' => $res->status,
+                ],
+            ];
+        });
+
+        return new ApiResponseResources(true, 'Calendar events retrieved', $events);
+    }
+
     /**
      * Laporan historis reservasi milik user yang sedang login
      * GET /api/my-reservations
