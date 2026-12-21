@@ -51,19 +51,19 @@ class AuthController extends Controller
             'phone_number.string' => 'Nomor telepon harus berupa teks.',
             'phone_number.max' => 'Nomor telepon tidak boleh lebih dari 20 karakter!',
         ];
-        
+
         $validator = Validator::make($request->all(), [
             'name' => 'required|min:3|max:100',
             'email' => 'required|email|unique:users',
-            'password' => 'required|min:8|confirmed',   
+            'password' => 'required|min:8|confirmed',
             'password_confirmation' => 'required|min:8',
-            'phone_number' => 'nullable|string|max:20', 
+            'phone_number' => 'nullable|string|max:20',
         ], $messages);
 
         if ($validator->fails()) {
-            return new ApiResponseResources(false, $validator->errors(), null, 422); 
+            return new ApiResponseResources(false, $validator->errors(), null, 422);
         }
-        
+
         try {
             DB::beginTransaction();
 
@@ -73,7 +73,7 @@ class AuthController extends Controller
                 'email' => $request->email,
                 'password' => Hash::make($request->password),
                 'phone_number' => $request->phone_number,
-                'role' => 'user', 
+                'role' => 'user',
             ]);
 
             // Generate OTP
@@ -84,8 +84,8 @@ class AuthController extends Controller
 
             $verificationToken = $user->createToken(
                 'verification_token',
-                ['verify-email'], 
-                now()->addMinutes(30) 
+                ['verify-email'],
+                now()->addMinutes(30)
             )->plainTextToken;
 
             DB::commit();
@@ -101,7 +101,6 @@ class AuthController extends Controller
                 ],
                 201
             );
-
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Registration failed: ' . $e->getMessage());
@@ -124,7 +123,7 @@ class AuthController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return new ApiResponseResources(false, $validator->errors(), null, 422); 
+            return new ApiResponseResources(false, $validator->errors(), null, 422);
         }
 
         $user = User::where('email', $request->email)->first();
@@ -138,7 +137,7 @@ class AuthController extends Controller
 
         try {
             $succeed = $this->verifyOtpWithEmail($request->otp, $request->email);
-            
+
             if (!$succeed) {
                 return new ApiResponseResources(false, 'Kode OTP salah atau sudah kedaluwarsa!', null, 422);
             }
@@ -150,7 +149,7 @@ class AuthController extends Controller
 
             DB::commit();
 
-            $user->tokens()->delete(); 
+            $user->tokens()->delete();
             $accessToken = $user->createToken('access_token', ['*'], now()->addDays(7))->plainTextToken;
 
             return new ApiResponseResources(true, 'Verifikasi email berhasil!', [
@@ -158,7 +157,6 @@ class AuthController extends Controller
                 'access_token' => $accessToken,
                 'email_verified' => true,
             ]);
-
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Email verification failed: ' . $e->getMessage());
@@ -253,7 +251,6 @@ class AuthController extends Controller
                 'access_token' => $accessToken,
                 'email_verified' => true,
             ]);
-
         } catch (\Exception $e) {
             return new ApiResponseResources(false, 'Login gagal. Silakan coba lagi.', null, 500);
         }
@@ -261,7 +258,7 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-       try {
+        try {
             $request->user()->currentAccessToken()->delete();
             return new ApiResponseResources(true, 'Logout berhasil.');
         } catch (\Exception $e) {
@@ -272,7 +269,7 @@ class AuthController extends Controller
     // ==========================================
     // 3. OAUTH GOOGLE (GMAIL)
     // ==========================================
-    
+
     /**
      * Mendapatkan URL redirect dari Google
      */
@@ -326,7 +323,7 @@ class AuthController extends Controller
                     'avatar' => $googleUser->avatar,
                     'password' => null, // Tidak perlu password untuk login sosmed
                     'role' => 'customer',
-                    'email_verified_at' => now(), 
+                    'email_verified_at' => now(),
                 ]);
             }
 
@@ -339,17 +336,74 @@ class AuthController extends Controller
                 'access_token' => $accessToken,
                 'email_verified' => true,
             ]);
-
         } catch (\Exception $e) {
             Log::error('Google Login failed: ' . $e->getMessage());
             return new ApiResponseResources(false, 'Login dengan Google gagal: ' . $e->getMessage(), null, 500);
         }
     }
 
+    // public function handleGoogleCallback(Request $request)
+    // {
+    //     $validator = Validator::make($request->all(), [
+    //         'access_token' => 'required|string',
+    //     ]);
+
+    //     if ($validator->fails()) {
+    //         return new ApiResponseResources(false, $validator->errors(), null, 422);
+    //     }
+
+    //     try {
+    //         // Decode JWT dari Google (credential)
+    //         $payload = json_decode(base64_decode(str_replace('_', '/', str_replace('-', '+', explode('.', $request->access_token)[1]))), true);
+
+    //         // Verifikasi payload (opsional: cek aud == client_id)
+    //         $email = $payload['email'] ?? null;
+    //         $name = $payload['name'] ?? 'Google User';
+    //         $googleId = $payload['sub'] ?? null;
+    //         $avatar = $payload['picture'] ?? null;
+
+    //         if (!$email) {
+    //             return new ApiResponseResources(false, 'Email Google tidak valid', null, 422);
+    //         }
+
+    //         $user = User::where('email', $email)->first();
+
+    //         if ($user) {
+    //             $user->update([
+    //                 'google_id' => $googleId,
+    //                 'avatar' => $user->avatar ?? $avatar,
+    //                 'email_verified_at' => $user->email_verified_at ?? now(),
+    //             ]);
+    //         } else {
+    //             $user = User::create([
+    //                 'name' => $name,
+    //                 'email' => $email,
+    //                 'google_id' => $googleId,
+    //                 'avatar' => $avatar,
+    //                 'password' => null,
+    //                 'role' => 'user',
+    //                 'email_verified_at' => now(),
+    //             ]);
+    //         }
+
+    //         $user->tokens()->delete();
+    //         $accessToken = $user->createToken('access_token')->plainTextToken;
+
+    //         return new ApiResponseResources(true, 'Login dengan Google berhasil.', [
+    //             'user' => $user->makeHidden(['password', 'remember_token']),
+    //             'access_token' => $accessToken,
+    //             'email_verified' => true,
+    //         ]);
+    //     } catch (\Exception $e) {
+    //         Log::error('Google Login failed: ' . $e->getMessage());
+    //         return new ApiResponseResources(false, 'Login dengan Google gagal: ' . $e->getMessage(), null, 500);
+    //     }
+    // }
+
     // ==========================================
     // 4. FORGOT & RESET PASSWORD
     // ==========================================
-    
+
     /**
      * [API Endpoint] Request password reset link (Forgot Password)
      * Endpoint: POST /api/forgot-password
@@ -363,7 +417,7 @@ class AuthController extends Controller
         ];
 
         $validator = Validator::make($request->all(), [
-            'email'=> 'required|email|exists:users,email',
+            'email' => 'required|email|exists:users,email',
         ], $messages);
 
         if ($validator->fails()) {
@@ -373,14 +427,14 @@ class AuthController extends Controller
         $user = User::where('email', $request->email)->first();
 
         // 1. Generate Plain Token (Token yang akan dikirim di URL)
-        $plainToken = Str::random(64); 
+        $plainToken = Str::random(64);
 
         // 2. Hash Token sebelum disimpan ke database (Keamanan)
         $hashedToken = Hash::make($plainToken);
 
         // 3. Simpan token ke database (dengan created_at untuk kedaluwarsa)
         try {
-             DB::table('temp_tokens')->updateOrInsert(
+            DB::table('temp_tokens')->updateOrInsert(
                 ['email' => $user->email],
                 [
                     'token' => $hashedToken,
@@ -427,7 +481,7 @@ class AuthController extends Controller
         $validator = Validator::make($request->all(), [
             'email' => 'required|email',
             'token' => 'required|string',
-            'password'=> 'required|min:8|confirmed',
+            'password' => 'required|min:8|confirmed',
             'password_confirmation' => 'required|min:8',
         ], $messages);
 
@@ -437,8 +491,8 @@ class AuthController extends Controller
 
         // 1. Cari token di database
         $reset = DB::table('temp_tokens')
-                    ->where('email', $request->email)
-                    ->first();
+            ->where('email', $request->email)
+            ->first();
 
         if (!$reset) {
             return new ApiResponseResources(false, 'Email tidak ditemukan dalam antrean pengaturan ulang kata sandi.', null, 400);
@@ -509,7 +563,6 @@ class AuthController extends Controller
             }
 
             return new ApiResponseResources(true, 'Kata sandi berhasil diubah.', null, 200);
-
         } catch (\Exception $e) {
             Log::error('Password change failed: ' . $e->getMessage());
             return new ApiResponseResources(false, 'Gagal mengubah kata sandi.', null, 500);
